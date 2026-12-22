@@ -1,0 +1,1435 @@
+<!DOCTYPE html>
+<html lang="es-PY">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Presupuesto Dinámico | Gadget Store</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <!-- Font Awesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              dark: '#0f172a',
+              navy: '#1e293b',
+              accent: '#4f46e5',
+              sky: '#0ea5e9',
+              wa: '#25D366',
+              waDark: '#1da851'
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #f1f5f9;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .radio-card {
+      transition: all 0.2s ease;
+    }
+    .radio-card.selected {
+      border-color: #4f46e5;
+      background-color: #eef2ff;
+      box-shadow: 0 0 0 1px #4f46e5, 0 4px 12px rgba(79, 70, 229, 0.12);
+    }
+    .fade-in {
+      animation: fadeIn 0.22s ease-out;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    /* Toast notification */
+    #toast {
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+    #toast.show {
+      opacity: 1;
+      transform: translate(-50%, 0);
+      pointer-events: auto;
+    }
+  </style>
+</head>
+<body class="text-slate-800 min-h-screen flex flex-col">
+
+  <!-- Barra superior de control / Switch de Modos -->
+  <header class="sticky top-0 z-40 bg-slate-900 text-white shadow-md">
+    <div class="max-w-2xl mx-auto px-3 py-2.5 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2 min-w-0">
+        <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-sky-400 to-indigo-600 flex items-center justify-center shrink-0 shadow">
+          <i class="fa-solid fa-bolt text-white text-sm"></i>
+        </div>
+        <span class="font-bold text-sm sm:text-base tracking-tight truncate">Gadget Store</span>
+      </div>
+
+      <!-- Switch de Pestañas -->
+      <div id="mode-tabs" class="flex bg-slate-800 p-1 rounded-xl shrink-0" role="tablist">
+        <button
+          id="tab-client"
+          type="button"
+          onclick="switchMode('client')"
+          class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all flex items-center gap-1.5 bg-indigo-600 text-white shadow-sm"
+        >
+          <i class="fa-solid fa-eye text-[11px]"></i>
+          <span>Cliente</span>
+        </button>
+        <button
+          id="tab-seller"
+          type="button"
+          onclick="switchMode('seller')"
+          class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all flex items-center gap-1.5 text-slate-300 hover:text-white"
+        >
+          <i class="fa-solid fa-pen-to-square text-[11px]"></i>
+          <span>Vendedor</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Contenedor Principal -->
+  <main class="flex-1 w-full max-w-2xl mx-auto px-3 sm:px-4 py-4 sm:py-6">
+
+    <!-- ========================================== -->
+    <!-- 1. MODO CLIENTE (VISTA PREVIA / COMPARTIR) -->
+    <!-- ========================================== -->
+    <section id="view-client" class="fade-in space-y-4">
+
+      <!-- Encabezado del Presupuesto -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="bg-gradient-to-r from-slate-900 via-slate-800 to-indigo-950 text-white p-4 sm:p-5">
+          <div class="flex items-start justify-between gap-3">
+            <div class="flex items-center gap-3">
+              <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-sky-400 to-indigo-500 flex items-center justify-center shadow-lg shrink-0">
+                <i class="fa-solid fa-microchip text-white text-xl"></i>
+              </div>
+              <div>
+                <h1 class="text-lg sm:text-xl font-extrabold tracking-tight leading-tight">Gadget Store</h1>
+                <p class="text-xs text-sky-300 font-medium">Tecnología & Accesorios • Paraguay</p>
+              </div>
+            </div>
+            <div class="text-right shrink-0">
+              <span class="inline-block bg-white/10 border border-white/20 text-white text-xs font-bold px-2.5 py-1 rounded-lg" id="client-quote-number">
+                #GS-1042
+              </span>
+            </div>
+          </div>
+
+          <div class="mt-4 pt-3 border-t border-white/10 grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
+            <div>
+              <span class="text-slate-400 block">Fecha</span>
+              <span class="font-semibold text-white" id="client-date">--/--/----</span>
+            </div>
+            <div>
+              <span class="text-slate-400 block">Validez</span>
+              <span class="font-semibold text-sky-300" id="client-validity">48 horas</span>
+            </div>
+            <div id="client-header-name-wrap" class="col-span-2 sm:col-span-1 hidden">
+              <span class="text-slate-400 block">Preparado para</span>
+              <span class="font-semibold text-white truncate block" id="client-header-name"></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Lista de Productos -->
+        <div class="p-4 sm:p-5">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-3 flex items-center gap-2">
+            <i class="fa-solid fa-box-open text-indigo-600"></i>
+            Detalle de Productos
+          </h2>
+
+          <div id="client-items-list" class="divide-y divide-slate-100">
+            <!-- Generado dinámicamente por JS -->
+          </div>
+
+          <div class="mt-3 pt-3 border-t border-slate-200 flex items-center justify-between text-sm">
+            <span class="text-slate-600 font-medium">Subtotal productos</span>
+            <span class="font-bold text-slate-900" id="client-subtotal">Gs. 0</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Selector Interactivo de Tipo de Envío -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-2">
+            <i class="fa-solid fa-truck-fast text-indigo-600"></i>
+            Elegí tu tipo de envío
+          </h2>
+          <span class="text-[11px] font-medium text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-full">
+            Tocá una opción
+          </span>
+        </div>
+
+        <div id="shipping-options-container" class="grid grid-cols-1 gap-2.5">
+          <!-- Radio cards generadas dinámicamente -->
+        </div>
+      </div>
+
+      <!-- Datos opcionales del cliente -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-3 flex items-center gap-2">
+          <i class="fa-solid fa-user-check text-indigo-600"></i>
+          Tus datos para el pedido <span class="text-slate-400 font-normal normal-case">(opcional)</span>
+        </h2>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="input-client-name" class="block text-xs font-semibold text-slate-700 mb-1">Nombre y Apellido</label>
+            <input
+              id="input-client-name"
+              type="text"
+              placeholder="Ej: Carlos Benítez"
+              oninput="syncClientInfo()"
+              class="w-full px-3 py-2.5 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 bg-slate-50 focus:bg-white transition"
+            />
+          </div>
+          <div>
+            <label for="input-client-address" class="block text-xs font-semibold text-slate-700 mb-1">Ciudad / Dirección o Referencia</label>
+            <input
+              id="input-client-address"
+              type="text"
+              placeholder="Ej: Fernando de la Mora, Zona Norte"
+              oninput="syncClientInfo()"
+              class="w-full px-3 py-2.5 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 bg-slate-50 focus:bg-white transition"
+            />
+          </div>
+        </div>
+      </div>
+
+      <!-- Resumen de Pago Final -->
+      <div class="bg-slate-900 text-white rounded-2xl shadow-lg p-4 sm:p-5 space-y-3">
+        <div class="flex items-center justify-between gap-2 pb-3 border-b border-slate-700/80">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Modalidad de Pago</span>
+          <span id="summary-payment-badge" class="inline-flex items-center gap-1.5 text-[11px] sm:text-xs font-extrabold px-2.5 py-1 rounded-full tracking-wide">
+            <!-- Dinámico -->
+          </span>
+        </div>
+
+        <div class="space-y-1.5 text-sm">
+          <div class="flex justify-between text-slate-300">
+            <span>Subtotal productos</span>
+            <span id="summary-subtotal" class="font-medium text-white">Gs. 0</span>
+          </div>
+          <div class="flex justify-between text-slate-300">
+            <span id="summary-shipping-label">Envío seleccionado</span>
+            <span id="summary-shipping-cost" class="font-medium text-white">Gs. 0</span>
+          </div>
+        </div>
+
+        <div class="pt-3 border-t border-slate-700/80 flex items-end justify-between gap-2">
+          <div>
+            <span class="block text-xs text-slate-400 font-medium">Total a pagar</span>
+            <span id="summary-shipping-note" class="text-[11px] text-amber-300 hidden">+ envío según zona al coordinar</span>
+          </div>
+          <span id="summary-total" class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
+            Gs. 0
+          </span>
+        </div>
+
+        <!-- Botones de Acción -->
+        <div class="pt-2 space-y-2.5">
+          <button
+            type="button"
+            onclick="confirmViaWhatsApp()"
+            class="w-full py-3.5 px-4 rounded-xl bg-brand-wa hover:bg-brand-waDark active:scale-[0.99] text-white font-bold text-sm sm:text-base shadow-lg shadow-emerald-900/30 flex items-center justify-center gap-2 transition"
+          >
+            <i class="fa-brands fa-whatsapp text-xl"></i>
+            <span>Confirmar pedido por WhatsApp</span>
+          </button>
+
+          <button
+            type="button"
+            onclick="copySummaryToClipboard()"
+            class="w-full py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-[0.99] border border-slate-700 text-slate-200 font-semibold text-sm flex items-center justify-center gap-2 transition"
+          >
+            <i class="fa-regular fa-copy"></i>
+            <span>Copiar resumen</span>
+          </button>
+        </div>
+      </div>
+
+      <p class="text-center text-xs text-slate-400 pb-2">
+        Precios expresados en Guaraníes (Gs.). Presupuesto sujeto a disponibilidad de stock.
+      </p>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- 2. MODO VENDEDOR (EDITAR PRESUPUESTO)      -->
+    <!-- ========================================== -->
+    <section id="view-seller" class="hidden fade-in space-y-4">
+
+      <!-- Banner informativo -->
+      <div class="bg-indigo-50 border border-indigo-200 rounded-2xl p-3.5 flex items-start gap-3">
+        <i class="fa-solid fa-sliders text-indigo-600 mt-0.5"></i>
+        <div class="text-xs sm:text-sm text-indigo-900">
+          <p class="font-bold">Panel de Vendedor</p>
+          <p class="text-indigo-700">Todos los cambios se guardan automáticamente en este dispositivo para que no tengas que recargar tu WhatsApp ni las tarifas de envío.</p>
+        </div>
+      </div>
+
+      <!-- Datos generales del presupuesto -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5 space-y-3">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-2">
+          <i class="fa-solid fa-file-invoice text-indigo-600"></i>
+          Datos del Presupuesto
+        </h2>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="seller-quote-number" class="block text-xs font-semibold text-slate-700 mb-1">N° de Presupuesto</label>
+            <input
+              id="seller-quote-number"
+              type="text"
+              oninput="updateMeta('quoteNumber', this.value)"
+              placeholder="Ej: GS-1042"
+              class="w-full px-3 py-2.5 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            />
+          </div>
+          <div>
+            <label for="seller-validity" class="block text-xs font-semibold text-slate-700 mb-1">Validez</label>
+            <input
+              id="seller-validity"
+              type="text"
+              oninput="updateMeta('validity', this.value)"
+              placeholder="Ej: 48 horas"
+              class="w-full px-3 py-2.5 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            />
+          </div>
+          <div>
+            <label for="seller-client-name" class="block text-xs font-semibold text-slate-700 mb-1">Nombre del Cliente (opcional)</label>
+            <input
+              id="seller-client-name"
+              type="text"
+              oninput="updateMeta('clientName', this.value)"
+              placeholder="Ej: María González"
+              class="w-full px-3 py-2.5 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            />
+          </div>
+          <div>
+            <label for="seller-whatsapp" class="block text-xs font-semibold text-slate-700 mb-1">WhatsApp Destino (595...)</label>
+            <div class="relative">
+              <span class="absolute left-3 top-1/2 -translate-y-1/2 text-emerald-600">
+                <i class="fa-brands fa-whatsapp"></i>
+              </span>
+              <input
+                id="seller-whatsapp"
+                type="tel"
+                oninput="updateMeta('whatsapp', this.value)"
+                placeholder="595981123456"
+                class="w-full pl-9 pr-3 py-2.5 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              />
+            </div>
+            <p class="text-[11px] text-slate-400 mt-1">Solo números, con código de país (ej: 595981123456).</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Gestión de Productos -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-2">
+            <i class="fa-solid fa-boxes-stacked text-indigo-600"></i>
+            Productos (<span id="seller-items-count">0</span>)
+          </h2>
+          <button
+            type="button"
+            onclick="addProduct()"
+            class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition"
+          >
+            <i class="fa-solid fa-plus"></i>
+            <span>Agregar producto</span>
+          </button>
+        </div>
+
+        <div id="seller-items-list" class="space-y-3">
+          <!-- Filas editables generadas por JS -->
+        </div>
+
+        <div class="pt-3 border-t border-slate-200 flex items-center justify-between text-sm">
+          <span class="font-medium text-slate-600">Subtotal actual</span>
+          <span id="seller-subtotal" class="font-extrabold text-slate-900 text-base">Gs. 0</span>
+        </div>
+      </div>
+
+      <!-- Tarifas de Envío -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5 space-y-3">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-2">
+          <i class="fa-solid fa-tags text-indigo-600"></i>
+          Costos de Envío (en Gs.)
+        </h2>
+        <p class="text-xs text-slate-500">Para <strong>Flash</strong>, si dejás en <code>0</code> se mostrará como <em>"A coordinar / Según zona"</em>.</p>
+
+        <div id="seller-shipping-list" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <!-- Inputs de costos generados por JS -->
+        </div>
+      </div>
+
+      <!-- Nueva Sección: Compartir con el cliente (Link único sin servidor) -->
+      <div class="bg-gradient-to-br from-emerald-50 to-teal-50 rounded-2xl shadow-sm border border-emerald-200 p-4 sm:p-5 space-y-3">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <h2 class="text-xs font-bold uppercase tracking-wider text-emerald-800 flex items-center gap-2">
+              <i class="fa-solid fa-link text-emerald-600"></i>
+              Compartir con el cliente
+            </h2>
+            <p class="text-xs text-emerald-700 mt-1">
+              Generá un enlace único con este presupuesto cargado. Tu cliente podrá elegir su envío y confirmarte por WhatsApp.
+            </p>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onclick="generateClientLink()"
+          class="w-full py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white font-bold text-sm shadow-sm flex items-center justify-center gap-2 transition"
+        >
+          <i class="fa-solid fa-wand-magic-sparkles"></i>
+          <span>Generar link para cliente</span>
+        </button>
+
+        <div id="share-link-box" class="hidden space-y-2.5 pt-1">
+          <div class="flex items-center gap-2">
+            <input
+              id="generated-client-link"
+              type="text"
+              readonly
+              class="flex-1 min-w-0 px-3 py-2 text-xs font-mono rounded-xl border border-emerald-300 bg-white text-slate-700 focus:outline-none"
+            />
+            <button
+              id="btn-copy-link"
+              type="button"
+              onclick="copyGeneratedLink()"
+              class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 active:scale-95 text-white text-xs font-bold flex items-center gap-1.5 shrink-0 transition"
+            >
+              <i class="fa-regular fa-copy"></i>
+              <span>Copiar link</span>
+            </button>
+          </div>
+
+          <div id="share-link-warning" class="hidden rounded-xl bg-amber-50 border border-amber-300 p-2.5 text-[11px] text-amber-900 flex items-start gap-2">
+            <i class="fa-solid fa-triangle-exclamation text-amber-600 mt-0.5"></i>
+            <span>
+              Estás abriendo la app desde un <strong>archivo local o vista previa</strong>. El link funcionará para tus clientes cuando subas este archivo <code>index.html</code> a internet (por ejemplo, gratis en <strong>Netlify Drop</strong> o <strong>GitHub Pages</strong>). Mientras tanto, podés probarlo acá mismo con el botón <strong>"Probar link ahora"</strong>.
+            </span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <button
+              type="button"
+              onclick="testGeneratedLink()"
+              class="w-full py-2.5 px-4 rounded-xl bg-white hover:bg-emerald-50 border border-emerald-300 text-emerald-800 font-bold text-sm flex items-center justify-center gap-2 transition"
+            >
+              <i class="fa-solid fa-arrow-up-right-from-square"></i>
+              <span>Probar link ahora</span>
+            </button>
+            <button
+              type="button"
+              onclick="sendLinkViaWhatsApp()"
+              class="w-full py-2.5 px-4 rounded-xl bg-brand-wa hover:bg-brand-waDark active:scale-[0.99] text-white font-bold text-sm shadow-sm flex items-center justify-center gap-2 transition"
+            >
+              <i class="fa-brands fa-whatsapp text-lg"></i>
+              <span>Enviar por WhatsApp</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Acciones del Vendedor -->
+      <div class="space-y-2.5 pb-4">
+        <button
+          type="button"
+          onclick="saveAndViewAsClient()"
+          class="w-full py-3.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white font-bold text-sm sm:text-base shadow-lg shadow-indigo-900/20 flex items-center justify-center gap-2 transition"
+        >
+          <i class="fa-solid fa-eye"></i>
+          <span>Guardar y Ver como Cliente</span>
+        </button>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <button
+            type="button"
+            onclick="copySummaryToClipboard()"
+            class="w-full py-2.5 px-4 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 font-semibold text-sm flex items-center justify-center gap-2 transition"
+          >
+            <i class="fa-regular fa-copy"></i>
+            <span>Copiar resumen</span>
+          </button>
+          <button
+            type="button"
+            onclick="copyShareableTextLink()"
+            class="w-full py-2.5 px-4 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 font-semibold text-sm flex items-center justify-center gap-2 transition"
+          >
+            <i class="fa-solid fa-share-nodes"></i>
+            <span>Copiar enlace de WhatsApp</span>
+          </button>
+        </div>
+
+        <button
+          type="button"
+          onclick="resetDefaults()"
+          class="w-full py-2 text-xs font-medium text-slate-400 hover:text-rose-600 transition"
+        >
+          Restablecer datos de ejemplo
+        </button>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Toast / Notificación flotante (reemplazo de alert()) -->
+  <div
+    id="toast"
+    class="fixed bottom-5 left-1/2 -translate-x-1/2 translate-y-4 opacity-0 pointer-events-none z-50 bg-slate-900 text-white text-xs sm:text-sm font-semibold px-4 py-2.5 rounded-full shadow-xl flex items-center gap-2 border border-slate-700 whitespace-nowrap"
+  >
+    <i id="toast-icon" class="fa-solid fa-circle-check text-emerald-400"></i>
+    <span id="toast-message">Listo</span>
+  </div>
+
+  <script>
+    /**
+     * Clave de almacenamiento local para persistir la configuración de Gadget Store
+     */
+    const STORAGE_KEY = 'gadget_store_presupuesto_v1';
+
+    /**
+     * Definición base de los 4 métodos de envío (SIN Elocker)
+     * Incluye logos vectoriales (inline SVG) con la paleta auténtica de cada empresa
+     */
+    const SHIPPING_META = [
+      {
+        id: 'flash',
+        name: 'Flash',
+        subtitle: 'Envío al Instante',
+        carriers: 'Uber, Bolt, PedidosYa',
+        logosHtml: `
+          <span class="inline-flex items-center px-2.5 py-1 rounded-md bg-black text-white shadow-xs" title="Uber">
+            <svg width="36" height="14" viewBox="0 0 36 14" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Uber">
+              <text x="18" y="11" text-anchor="middle" fill="#FFFFFF" font-family="Inter, sans-serif" font-size="11" font-weight="800" letter-spacing="-0.02em">Uber</text>
+            </svg>
+          </span>
+          <span class="inline-flex items-center px-2.5 py-1 rounded-md text-white shadow-xs" style="background-color:#34D186;" title="Bolt">
+            <svg width="34" height="14" viewBox="0 0 34 14" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Bolt">
+              <circle cx="5" cy="7" r="2.2" fill="#FFFFFF" opacity="0.95"/>
+              <text x="20" y="11" text-anchor="middle" fill="#FFFFFF" font-family="Inter, sans-serif" font-size="10.5" font-weight="800" letter-spacing="-0.01em">Bolt</text>
+            </svg>
+          </span>
+          <span class="inline-flex items-center px-2.5 py-1 rounded-md text-white shadow-xs" style="background-color:#EA044E;" title="PedidosYa">
+            <svg width="62" height="14" viewBox="0 0 62 14" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="PedidosYa">
+              <text x="31" y="10.8" text-anchor="middle" fill="#FFFFFF" font-family="Inter, sans-serif" font-size="10" font-weight="800" letter-spacing="-0.02em">PedidosYa</text>
+            </svg>
+          </span>
+        `,
+        payment: 'PAGO ANTICIPADO',
+        paymentType: 'prepaid',
+        icon: 'fa-bolt',
+        iconColor: 'text-amber-500 bg-amber-100',
+        zeroLabel: 'Costo según zona'
+      },
+      {
+        id: 'express',
+        name: 'Express',
+        subtitle: 'Lo recibís en 12 a 24 horas',
+        carriers: 'Gadget Envíos',
+        logosHtml: `
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-gradient-to-r from-slate-900 to-indigo-950 border border-indigo-400/30 text-white shadow-xs" title="Gadget Envíos">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <path d="M13 2L4.5 13H11L10 22L19.5 11H13L13 2Z" fill="#38BDF8" stroke="#FBBF24" stroke-width="1.2" stroke-linejoin="round"/>
+            </svg>
+            <span class="text-[10.5px] font-extrabold tracking-tight leading-none">Gadget <span class="text-sky-300">Envíos</span></span>
+          </span>
+        `,
+        payment: 'PAGO AL RECIBIR',
+        paymentType: 'cod',
+        icon: 'fa-motorcycle',
+        iconColor: 'text-sky-600 bg-sky-100',
+        zeroLabel: 'Gratis (Gs. 0)'
+      },
+      {
+        id: 'standard',
+        name: 'Standard',
+        subtitle: 'Lo recibís en 24 a 72 horas',
+        carriers: 'Tiemsa, RYSA Encomiendas, aex, NSA Nuestra Señora de la Asunción, TSi Transportadora San Ignacio',
+        logosHtml: `
+          <span class="inline-flex items-center px-2 py-1 rounded-md bg-blue-700 text-white shadow-xs" title="Tiemsa">
+            <svg width="44" height="13" viewBox="0 0 44 13" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="TIEMSA">
+              <text x="22" y="10" text-anchor="middle" fill="#FFFFFF" font-family="Inter, sans-serif" font-size="9.5" font-weight="900" letter-spacing="0.06em">TIEMSA</text>
+            </svg>
+          </span>
+          <span class="inline-flex flex-col items-center justify-center px-2 py-0.5 rounded-md bg-slate-900 border-b-2 border-red-600 text-white shadow-xs leading-none" title="RYSA Encomiendas">
+            <span class="text-[9.5px] font-black tracking-wide text-white">RYSA</span>
+            <span class="text-[7px] font-semibold text-red-300 tracking-tight -mt-0.5">Encomiendas</span>
+          </span>
+          <span class="inline-flex items-center px-2 py-1 rounded-md bg-slate-900 text-white shadow-xs" title="aex">
+            <svg width="28" height="13" viewBox="0 0 28 13" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="aex">
+              <circle cx="4" cy="6.5" r="2" fill="#F97316"/>
+              <text x="17" y="10" text-anchor="middle" fill="#F97316" font-family="Inter, sans-serif" font-size="10.5" font-weight="900" letter-spacing="-0.03em">aex</text>
+            </svg>
+          </span>
+          <span class="inline-flex flex-col items-center justify-center px-2 py-0.5 rounded-md bg-blue-900 border-b-2 border-amber-400 text-white shadow-xs leading-none" title="NSA Nuestra Señora de la Asunción">
+            <span class="text-[9.5px] font-black tracking-wider text-amber-300">NSA</span>
+            <span class="text-[6.5px] font-semibold text-blue-100 tracking-tight -mt-0.5 whitespace-nowrap">Ntra. Sra. de la Asunción</span>
+          </span>
+          <span class="inline-flex flex-col items-center justify-center px-2 py-0.5 rounded-md bg-teal-700 border-b-2 border-emerald-300 text-white shadow-xs leading-none" title="TSi Transportadora San Ignacio">
+            <span class="text-[9.5px] font-black tracking-wide text-white">TS<span class="text-emerald-200">i</span></span>
+            <span class="text-[6.5px] font-semibold text-teal-100 tracking-tight -mt-0.5 whitespace-nowrap">Transp. San Ignacio</span>
+          </span>
+        `,
+        payment: 'PAGO ANTICIPADO',
+        paymentType: 'prepaid',
+        icon: 'fa-truck',
+        iconColor: 'text-indigo-600 bg-indigo-100',
+        zeroLabel: 'Gratis (Gs. 0)'
+      },
+      {
+        id: 'retiro',
+        name: 'Retiro del Depósito',
+        subtitle: 'Horario AM-PM',
+        carriers: 'Gadget Depósitos',
+        logosHtml: `
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-gradient-to-r from-slate-900 to-emerald-950 border border-emerald-400/30 text-white shadow-xs" title="Gadget Depósitos">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <path d="M3 10L12 4L21 10V20H3V10Z" stroke="#34D399" stroke-width="2" stroke-linejoin="round"/>
+              <path d="M9 20V13H15V20" stroke="#A7F3D0" stroke-width="1.8" stroke-linejoin="round"/>
+            </svg>
+            <span class="text-[10.5px] font-extrabold tracking-tight leading-none">Gadget <span class="text-emerald-300">Depósitos</span></span>
+          </span>
+        `,
+        payment: 'PAGO AL RECIBIR',
+        paymentType: 'cod',
+        icon: 'fa-store',
+        iconColor: 'text-emerald-600 bg-emerald-100',
+        zeroLabel: 'Gratis (Gs. 0)'
+      }
+    ];
+
+    /**
+     * Estado inicial por defecto con 2 productos de ejemplo de Gadget Store
+     */
+    function getDefaultState() {
+      return {
+        quoteNumber: 'GS-1042',
+        validity: '48 horas',
+        whatsapp: '595981123456',
+        clientName: '',
+        clientAddress: '',
+        selectedShipping: 'express',
+        shippingCosts: {
+          flash: 0,
+          express: 25000,
+          standard: 35000,
+          retiro: 0
+        },
+        items: [
+          {
+            id: 'item-' + Date.now() + '-1',
+            name: 'Auricular Gaming Inalámbrico',
+            qty: 1,
+            price: 350000,
+            image: ''
+          },
+          {
+            id: 'item-' + Date.now() + '-2',
+            name: 'Adaptador USB-C Multipuerto',
+            qty: 1,
+            price: 185000,
+            image: ''
+          }
+        ]
+      };
+    }
+
+    /**
+     * Carga el estado desde localStorage o devuelve el estado por defecto
+     */
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return getDefaultState();
+        const parsed = JSON.parse(raw);
+        const defaults = getDefaultState();
+        return {
+          ...defaults,
+          ...parsed,
+          shippingCosts: {
+            ...defaults.shippingCosts,
+            ...(parsed.shippingCosts || {})
+          },
+          items: Array.isArray(parsed.items) ? parsed.items : defaults.items
+        };
+      } catch (e) {
+        console.warn('No se pudo cargar desde localStorage:', e);
+        return getDefaultState();
+      }
+    }
+
+    let state = loadState();
+    let toastTimer = null;
+    let isSharedLinkMode = false;
+    let currentGeneratedLink = '';
+
+    /**
+     * Codifica un objeto JSON a Base64 URL-safe compatible con UTF-8 (acentos, ñ, etc.)
+     */
+    function encodeStateToBase64(obj) {
+      const jsonStr = JSON.stringify(obj);
+      const utf8Bytes = new TextEncoder().encode(jsonStr);
+      let binary = '';
+      for (let i = 0; i < utf8Bytes.length; i++) {
+        binary += String.fromCharCode(utf8Bytes[i]);
+      }
+      return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    }
+
+    /**
+     * Decodifica un string Base64 URL-safe (UTF-8) a objeto JSON
+     */
+    function decodeStateFromBase64(b64) {
+      let normalized = b64.replace(/-/g, '+').replace(/_/g, '/');
+      while (normalized.length % 4) {
+        normalized += '=';
+      }
+      const binary = atob(normalized);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) {
+        bytes[i] = binary.charCodeAt(i);
+      }
+      const jsonStr = new TextDecoder().decode(bytes);
+      return JSON.parse(jsonStr);
+    }
+
+    /**
+     * Si la URL contiene el hash #p=..., decodifica y carga los datos del presupuesto
+     */
+    function tryLoadFromUrlHash() {
+      const hash = window.location.hash || '';
+      if (!hash.startsWith('#p=')) return false;
+
+      const encoded = hash.slice(3).trim();
+      if (!encoded) return false;
+
+      try {
+        const data = decodeStateFromBase64(encoded);
+        const defaults = getDefaultState();
+        state = {
+          ...defaults,
+          quoteNumber: data.q ?? defaults.quoteNumber,
+          validity: data.v ?? defaults.validity,
+          whatsapp: data.w ?? defaults.whatsapp,
+          clientName: data.c ?? '',
+          clientAddress: data.a ?? '',
+          selectedShipping: data.s ?? defaults.selectedShipping,
+          shippingCosts: {
+            ...defaults.shippingCosts,
+            ...(data.sc || {})
+          },
+          items: Array.isArray(data.i) && data.i.length > 0
+            ? data.i.map((it, idx) => ({
+                id: 'shared-' + idx,
+                name: it.n || 'Producto',
+                qty: Math.max(1, Number(it.q) || 1),
+                price: Math.max(0, Number(it.p) || 0),
+                image: it.img || ''
+              }))
+            : defaults.items
+        };
+        return true;
+      } catch (e) {
+        console.warn('No se pudo leer el presupuesto desde el enlace:', e);
+        showToast('El enlace del presupuesto no es válido o está incompleto', 'error');
+        return false;
+      }
+    }
+
+    /**
+     * Genera el enlace único codificado en el hash #p=...
+     */
+    function generateClientLink() {
+      const payload = {
+        q: state.quoteNumber || 'GS-0001',
+        v: state.validity || '48 horas',
+        w: (state.whatsapp || '').replace(/[^0-9]/g, ''),
+        c: state.clientName || '',
+        a: state.clientAddress || '',
+        s: state.selectedShipping || 'express',
+        sc: state.shippingCosts,
+        i: state.items.map(item => ({
+          n: item.name || 'Producto',
+          q: Math.max(1, Number(item.qty) || 1),
+          p: Math.max(0, Number(item.price) || 0),
+          img: (item.image || '').trim()
+        }))
+      };
+
+      const encoded = encodeStateToBase64(payload);
+      const baseUrl = window.location.href.split('#')[0];
+      currentGeneratedLink = `${baseUrl}#p=${encoded}`;
+
+      const linkInput = document.getElementById('generated-client-link');
+      const linkBox = document.getElementById('share-link-box');
+      const warningBox = document.getElementById('share-link-warning');
+
+      linkInput.value = currentGeneratedLink;
+      linkBox.classList.remove('hidden');
+
+      // Detectar si está corriendo en archivo local o iframe de vista previa (about:srcdoc / blob:)
+      const isNonPublicHost =
+        window.location.protocol === 'file:' ||
+        window.location.protocol === 'about:' ||
+        window.location.protocol === 'blob:' ||
+        window.location.origin === 'null' ||
+        window.location.href.includes('srcdoc');
+
+      if (isNonPublicHost) {
+        warningBox.classList.remove('hidden');
+      } else {
+        warningBox.classList.add('hidden');
+      }
+
+      showToast('¡Link generado! Ya podés probarlo o enviarlo');
+    }
+
+    /**
+     * Prueba el enlace generado aplicando el hash #p=... en la misma vista
+     */
+    function testGeneratedLink() {
+      if (!currentGeneratedLink) return;
+      const hashIndex = currentGeneratedLink.indexOf('#p=');
+      if (hashIndex === -1) return;
+      window.location.hash = currentGeneratedLink.slice(hashIndex);
+      if (tryLoadFromUrlHash()) {
+        isSharedLinkMode = true;
+        const tabSeller = document.getElementById('tab-seller');
+        if (tabSeller) tabSeller.classList.add('hidden');
+        switchMode('client');
+        showToast('Vista previa del link del cliente');
+      }
+    }
+
+    /**
+     * Copia el enlace generado con feedback visual en el botón
+     */
+    function copyGeneratedLink() {
+      if (!currentGeneratedLink) return;
+      copyText(currentGeneratedLink, '¡Link copiado!');
+
+      const btn = document.getElementById('btn-copy-link');
+      const originalHtml = btn.innerHTML;
+      btn.innerHTML = `<i class="fa-solid fa-check text-emerald-400"></i><span>¡Link copiado!</span>`;
+      setTimeout(() => {
+        btn.innerHTML = originalHtml;
+      }, 2200);
+    }
+
+    /**
+     * Abre WhatsApp para enviar el enlace interactivo al cliente
+     */
+    function sendLinkViaWhatsApp() {
+      if (!currentGeneratedLink) return;
+      const quoteNum = state.quoteNumber || 'GS-0001';
+      const msg = `Hola! Te paso el presupuesto #${quoteNum} de Gadget Store para que elijas tu tipo de envío y confirmes: ${currentGeneratedLink}`;
+      const url = `https://wa.me/?text=${encodeURIComponent(msg)}`;
+      window.open(url, '_blank', 'noopener,noreferrer');
+    }
+
+    /**
+     * Guarda el estado actual en localStorage (se omite si el cliente abrió un link compartido)
+     */
+    function saveState() {
+      if (isSharedLinkMode) return;
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        console.warn('No se pudo guardar en localStorage:', e);
+      }
+    }
+
+    /**
+     * Formatea un número entero a Guaraníes con separador de miles con punto (ej: Gs. 450.000)
+     */
+    function formatGs(amount) {
+      const num = Math.round(Number(amount) || 0);
+      return 'Gs. ' + num.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    }
+
+    /**
+     * Obtiene la fecha actual formateada para Paraguay (es-PY)
+     */
+    function getFormattedDate() {
+      try {
+        return new Date().toLocaleDateString('es-PY', {
+          day: '2-digit',
+          month: '2-digit',
+          year: 'numeric'
+        });
+      } catch (e) {
+        const d = new Date();
+        return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
+      }
+    }
+
+    /**
+     * Calcula el subtotal de los productos
+     */
+    function calculateSubtotal() {
+      return state.items.reduce((acc, item) => {
+        const qty = Math.max(0, Number(item.qty) || 0);
+        const price = Math.max(0, Number(item.price) || 0);
+        return acc + qty * price;
+      }, 0);
+    }
+
+    /**
+     * Obtiene los datos del envío actualmente seleccionado
+     */
+    function getSelectedShippingInfo() {
+      const meta = SHIPPING_META.find(s => s.id === state.selectedShipping) || SHIPPING_META[0];
+      const cost = Math.max(0, Number(state.shippingCosts[meta.id]) || 0);
+      return { ...meta, cost };
+    }
+
+    /**
+     * Muestra una notificación Toast en lugar de alert()
+     */
+    function showToast(message, type = 'success') {
+      const toast = document.getElementById('toast');
+      const icon = document.getElementById('toast-icon');
+      const msg = document.getElementById('toast-message');
+
+      msg.textContent = message;
+      if (type === 'error') {
+        icon.className = 'fa-solid fa-circle-exclamation text-rose-400';
+      } else {
+        icon.className = 'fa-solid fa-circle-check text-emerald-400';
+      }
+
+      toast.classList.add('show');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.remove('show');
+      }, 2600);
+    }
+
+    /**
+     * Cambia entre Modo Cliente y Modo Vendedor
+     */
+    function switchMode(mode) {
+      const clientView = document.getElementById('view-client');
+      const sellerView = document.getElementById('view-seller');
+      const tabClient = document.getElementById('tab-client');
+      const tabSeller = document.getElementById('tab-seller');
+
+      if (mode === 'client') {
+        clientView.classList.remove('hidden');
+        sellerView.classList.add('hidden');
+        tabClient.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all flex items-center gap-1.5 bg-indigo-600 text-white shadow-sm';
+        tabSeller.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all flex items-center gap-1.5 text-slate-300 hover:text-white';
+        renderClientView();
+      } else {
+        clientView.classList.add('hidden');
+        sellerView.classList.remove('hidden');
+        tabSeller.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all flex items-center gap-1.5 bg-indigo-600 text-white shadow-sm';
+        tabClient.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all flex items-center gap-1.5 text-slate-300 hover:text-white';
+        renderSellerView();
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    /**
+     * Renderiza la vista del cliente
+     */
+    function renderClientView() {
+      // Encabezado
+      document.getElementById('client-quote-number').textContent = '#' + (state.quoteNumber || 'GS-0001');
+      document.getElementById('client-date').textContent = getFormattedDate();
+      document.getElementById('client-validity').textContent = state.validity || '48 horas';
+
+      const headerNameWrap = document.getElementById('client-header-name-wrap');
+      const headerName = document.getElementById('client-header-name');
+      if (state.clientName && state.clientName.trim()) {
+        headerName.textContent = state.clientName.trim();
+        headerNameWrap.classList.remove('hidden');
+      } else {
+        headerNameWrap.classList.add('hidden');
+      }
+
+      // Sincronizar campos del cliente
+      document.getElementById('input-client-name').value = state.clientName || '';
+      document.getElementById('input-client-address').value = state.clientAddress || '';
+
+      // Lista de productos
+      const listEl = document.getElementById('client-items-list');
+      if (state.items.length === 0) {
+        listEl.innerHTML = `<p class="text-sm text-slate-400 py-4 text-center">No hay productos cargados en este presupuesto.</p>`;
+      } else {
+        listEl.innerHTML = state.items.map(item => {
+          const qty = Math.max(0, Number(item.qty) || 0);
+          const price = Math.max(0, Number(item.price) || 0);
+          const lineTotal = qty * price;
+          const imgUrl = (item.image || '').trim();
+          const imgHtml = imgUrl
+            ? `<img src="${escapeAttr(imgUrl)}" alt="${escapeAttr(item.name || 'Producto')}" class="w-12 h-12 rounded-xl object-cover border border-slate-200 bg-slate-100 shrink-0" onerror="this.onerror=null;this.src='https://placehold.co/96x96/e2e8f0/64748b?text=IMG';" />`
+            : `<div class="w-12 h-12 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-center shrink-0 text-slate-400"><i class="fa-solid fa-box text-base"></i></div>`;
+
+          return `
+            <div class="py-3 flex items-center justify-between gap-3">
+              <div class="flex items-center gap-3 min-w-0">
+                ${imgHtml}
+                <div class="min-w-0">
+                  <p class="font-semibold text-sm text-slate-900 leading-snug">${escapeHtml(item.name || 'Producto sin nombre')}</p>
+                  <p class="text-xs text-slate-500 mt-0.5">
+                    ${qty} ${qty === 1 ? 'unidad' : 'unidades'} × ${formatGs(price)}
+                  </p>
+                </div>
+              </div>
+              <span class="font-bold text-sm text-slate-900 whitespace-nowrap shrink-0">
+                ${formatGs(lineTotal)}
+              </span>
+            </div>
+          `;
+        }).join('');
+      }
+
+      const subtotal = calculateSubtotal();
+      document.getElementById('client-subtotal').textContent = formatGs(subtotal);
+
+      // Tarjetas de envío
+      const shippingContainer = document.getElementById('shipping-options-container');
+      shippingContainer.innerHTML = SHIPPING_META.map(ship => {
+        const isSelected = state.selectedShipping === ship.id;
+        const cost = Math.max(0, Number(state.shippingCosts[ship.id]) || 0);
+        const priceDisplay = cost === 0 ? ship.zeroLabel : formatGs(cost);
+        const badgeClass = ship.paymentType === 'prepaid'
+          ? 'bg-[#16A34A] text-white border border-[#15803D] shadow-sm'
+          : 'bg-[#D99B00] text-white border border-[#B88200] shadow-sm';
+
+        return `
+          <label
+            onclick="selectShipping('${ship.id}')"
+            class="radio-card cursor-pointer rounded-xl border-2 p-3.5 flex items-start gap-3 ${isSelected ? 'selected' : 'border-slate-200 bg-white hover:border-slate-300'}"
+          >
+            <input
+              type="radio"
+              name="shipping_method"
+              value="${ship.id}"
+              ${isSelected ? 'checked' : ''}
+              class="sr-only"
+            />
+            <div class="w-10 h-10 rounded-xl ${ship.iconColor} flex items-center justify-center shrink-0 mt-0.5">
+              <i class="fa-solid ${ship.icon} text-base"></i>
+            </div>
+
+            <div class="flex-1 min-w-0">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <span class="font-bold text-sm text-slate-900">${ship.name}</span>
+                  <span class="block text-xs font-medium text-indigo-600">${ship.subtitle}</span>
+                </div>
+                <div class="text-right shrink-0">
+                  <span class="font-extrabold text-xs sm:text-sm ${cost === 0 && ship.id !== 'flash' ? 'text-emerald-600' : 'text-slate-900'}">
+                    ${priceDisplay}
+                  </span>
+                </div>
+              </div>
+
+              <div class="mt-2 flex flex-wrap items-center gap-1.5">
+                ${ship.logosHtml}
+              </div>
+
+              <div class="mt-2.5 pt-2 border-t border-slate-200/70 flex items-center justify-between gap-2">
+                <span class="inline-block text-[10px] font-bold px-2 py-0.5 rounded-full ${badgeClass}">
+                  ${ship.payment}
+                </span>
+                <span class="w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${isSelected ? 'border-indigo-600 bg-indigo-600' : 'border-slate-300'}">
+                  ${isSelected ? '<i class="fa-solid fa-check text-white text-[9px]"></i>' : ''}
+                </span>
+              </div>
+            </div>
+          </label>
+        `;
+      }).join('');
+
+      // Resumen final
+      const selectedShip = getSelectedShippingInfo();
+      const total = subtotal + selectedShip.cost;
+
+      document.getElementById('summary-subtotal').textContent = formatGs(subtotal);
+      document.getElementById('summary-shipping-label').textContent = `Envío: ${selectedShip.name}`;
+      document.getElementById('summary-shipping-cost').textContent = selectedShip.cost === 0 ? selectedShip.zeroLabel : formatGs(selectedShip.cost);
+      document.getElementById('summary-total').textContent = formatGs(total);
+
+      const noteEl = document.getElementById('summary-shipping-note');
+      if (selectedShip.id === 'flash' && selectedShip.cost === 0) {
+        noteEl.classList.remove('hidden');
+      } else {
+        noteEl.classList.add('hidden');
+      }
+
+      const paymentBadge = document.getElementById('summary-payment-badge');
+      if (selectedShip.paymentType === 'prepaid') {
+        paymentBadge.className = 'inline-flex items-center gap-1.5 text-[11px] sm:text-xs font-extrabold px-2.5 py-1 rounded-full tracking-wide bg-[#16A34A] text-white border border-[#15803D] shadow-sm';
+        paymentBadge.innerHTML = `<i class="fa-solid fa-circle-check"></i> ${selectedShip.payment}`;
+      } else {
+        paymentBadge.className = 'inline-flex items-center gap-1.5 text-[11px] sm:text-xs font-extrabold px-2.5 py-1 rounded-full tracking-wide bg-[#D99B00] text-white border border-[#B88200] shadow-sm';
+        paymentBadge.innerHTML = `<i class="fa-solid fa-hand-holding-dollar"></i> ${selectedShip.payment}`;
+      }
+    }
+
+    /**
+     * Cambia el método de envío seleccionado
+     */
+    function selectShipping(id) {
+      state.selectedShipping = id;
+      saveState();
+      renderClientView();
+    }
+
+    /**
+     * Sincroniza nombre y dirección ingresados por el cliente
+     */
+    function syncClientInfo() {
+      state.clientName = document.getElementById('input-client-name').value;
+      state.clientAddress = document.getElementById('input-client-address').value;
+      saveState();
+
+      const headerNameWrap = document.getElementById('client-header-name-wrap');
+      const headerName = document.getElementById('client-header-name');
+      if (state.clientName.trim()) {
+        headerName.textContent = state.clientName.trim();
+        headerNameWrap.classList.remove('hidden');
+      } else {
+        headerNameWrap.classList.add('hidden');
+      }
+    }
+
+    /**
+     * Renderiza la vista del vendedor
+     */
+    function renderSellerView() {
+      document.getElementById('seller-quote-number').value = state.quoteNumber || '';
+      document.getElementById('seller-validity').value = state.validity || '';
+      document.getElementById('seller-client-name').value = state.clientName || '';
+      document.getElementById('seller-whatsapp').value = state.whatsapp || '';
+
+      // Productos
+      document.getElementById('seller-items-count').textContent = state.items.length;
+      const itemsList = document.getElementById('seller-items-list');
+
+      itemsList.innerHTML = state.items.map((item, idx) => `
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[11px] font-bold uppercase text-slate-400">Producto #${idx + 1}</span>
+            <button
+              type="button"
+              onclick="removeProduct('${item.id}')"
+              class="text-xs font-semibold text-rose-500 hover:text-rose-700 flex items-center gap-1 px-2 py-0.5 rounded-lg hover:bg-rose-50 transition"
+            >
+              <i class="fa-solid fa-trash-can"></i> Eliminar
+            </button>
+          </div>
+          <input
+            type="text"
+            value="${escapeAttr(item.name)}"
+            oninput="updateProduct('${item.id}', 'name', this.value)"
+            placeholder="Nombre del producto"
+            class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          />
+          <div class="flex items-center gap-2">
+            <img
+              id="preview-${item.id}"
+              src="${item.image ? escapeAttr(item.image) : 'https://placehold.co/64x64/e2e8f0/94a3b8?text=IMG'}"
+              alt="Vista previa"
+              class="w-9 h-9 rounded-lg object-cover border border-slate-200 bg-white shrink-0"
+              onerror="this.onerror=null;this.src='https://placehold.co/64x64/e2e8f0/94a3b8?text=IMG';"
+            />
+            <input
+              type="url"
+              value="${escapeAttr(item.image || '')}"
+              oninput="updateProduct('${item.id}', 'image', this.value)"
+              placeholder="URL de la imagen (opcional, https://...)"
+              class="flex-1 min-w-0 px-3 py-2 text-xs rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            />
+          </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-500 mb-0.5">Cantidad</label>
+              <input
+                type="number"
+                min="1"
+                value="${item.qty}"
+                oninput="updateProduct('${item.id}', 'qty', this.value)"
+                class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-500 mb-0.5">Precio Unitario (Gs.)</label>
+              <input
+                type="number"
+                min="0"
+                step="1000"
+                value="${item.price}"
+                oninput="updateProduct('${item.id}', 'price', this.value)"
+                class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              />
+            </div>
+          </div>
+        </div>
+      `).join('');
+
+      document.getElementById('seller-subtotal').textContent = formatGs(calculateSubtotal());
+
+      // Tarifas de envío
+      const shipList = document.getElementById('seller-shipping-list');
+      shipList.innerHTML = SHIPPING_META.map(ship => {
+        const val = Number(state.shippingCosts[ship.id]) || 0;
+        return `
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+            <label class="block text-xs font-bold text-slate-800 mb-1 flex items-center gap-1.5">
+              <i class="fa-solid ${ship.icon} text-indigo-600 text-[11px]"></i>
+              ${ship.name}
+            </label>
+            <input
+              type="number"
+              min="0"
+              step="1000"
+              value="${val}"
+              oninput="updateShippingCost('${ship.id}', this.value)"
+              class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            />
+            <span class="text-[11px] text-slate-400 mt-1 block">${ship.payment}</span>
+          </div>
+        `;
+      }).join('');
+    }
+
+    /**
+     * Actualiza metadatos del presupuesto desde el panel de vendedor
+     */
+    function updateMeta(field, value) {
+      if (field === 'whatsapp') {
+        state[field] = value.replace(/[^0-9]/g, '');
+      } else {
+        state[field] = value;
+      }
+      saveState();
+    }
+
+    /**
+     * Agrega un nuevo producto vacío
+     */
+    function addProduct() {
+      state.items.push({
+        id: 'item-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
+        name: 'Nuevo Producto',
+        qty: 1,
+        price: 100000,
+        image: ''
+      });
+      saveState();
+      renderSellerView();
+      showToast('Producto agregado');
+    }
+
+    /**
+     * Actualiza un campo de un producto
+     */
+    function updateProduct(id, field, value) {
+      const idx = state.items.findIndex(i => i.id === id);
+      if (idx === -1) return;
+      if (field === 'qty' || field === 'price') {
+        state.items[idx][field] = Math.max(0, Number(value) || 0);
+      } else {
+        state.items[idx][field] = value;
+      }
+      if (field === 'image') {
+        const previewEl = document.getElementById('preview-' + id);
+        if (previewEl) {
+          previewEl.src = value.trim() || 'https://placehold.co/64x64/e2e8f0/94a3b8?text=IMG';
+        }
+      }
+      saveState();
+      document.getElementById('seller-subtotal').textContent = formatGs(calculateSubtotal());
+    }
+
+    /**
+     * Elimina un producto de la lista
+     */
+    function removeProduct(id) {
+      state.items = state.items.filter(i => i.id !== id);
+      saveState();
+      renderSellerView();
+      showToast('Producto eliminado');
+    }
+
+    /**
+     * Actualiza el costo de un tipo de envío
+     */
+    function updateShippingCost(shipId, value) {
+      state.shippingCosts[shipId] = Math.max(0, Number(value) || 0);
+      saveState();
+    }
+
+    /**
+     * Guarda y cambia a la vista de cliente
+     */
+    function saveAndViewAsClient() {
+      saveState();
+      switchMode('client');
+      showToast('Presupuesto actualizado');
+    }
+
+    /**
+     * Restablece los datos de ejemplo
+     */
+    function resetDefaults() {
+      state = getDefaultState();
+      saveState();
+      renderSellerView();
+      showToast('Datos restablecidos');
+    }
+
+    /**
+     * Genera el mensaje de texto estructurado para WhatsApp y portapapeles
+     */
+    function buildSummaryMessage() {
+      const ship = getSelectedShippingInfo();
+      const subtotal = calculateSubtotal();
+      const total = subtotal + ship.cost;
+      const shipCostText = ship.cost === 0 ? ship.zeroLabel : formatGs(ship.cost);
+
+      const lines = [
+        `🛒 *PRESUPUESTO #${state.quoteNumber || 'GS-0001'} — Gadget Store*`,
+        `📅 Fecha: ${getFormattedDate()} (Validez: ${state.validity || '48 horas'})`,
+        ``,
+        `*Detalle de productos:*`
+      ];
+
+      state.items.forEach(item => {
+        const qty = Math.max(0, Number(item.qty) || 0);
+        const price = Math.max(0, Number(item.price) || 0);
+        lines.push(`• ${qty}x ${item.name || 'Producto'} — ${formatGs(qty * price)}`);
+      });
+
+      lines.push(``);
+      lines.push(`Subtotal: ${formatGs(subtotal)}`);
+      lines.push(`🚚 Envío: *${ship.name}* (${ship.subtitle}) — ${shipCostText}`);
+      lines.push(`💳 Modalidad: *${ship.payment}*`);
+      lines.push(`💰 *TOTAL: ${formatGs(total)}*${ship.id === 'flash' && ship.cost === 0 ? ' (+ envío según zona)' : ''}`);
+
+      if (state.clientName && state.clientName.trim()) {
+        lines.push(``);
+        lines.push(`👤 Cliente: ${state.clientName.trim()}`);
+      }
+      if (state.clientAddress && state.clientAddress.trim()) {
+        lines.push(`📍 Ciudad / Dirección: ${state.clientAddress.trim()}`);
+      }
+
+      lines.push(``);
+      lines.push(`Quedo atento para confirmar el pedido. ¡Gracias!`);
+
+      return lines.join('\n');
+    }
+
+    /**
+     * Abre WhatsApp con el mensaje pre-cargado
+     */
+    function confirmViaWhatsApp() {
+      const phone = (state.whatsapp || '').replace(/[^0-9]/g, '');
+      if (!phone) {
+        showToast('Configurá el número de WhatsApp en Modo Vendedor', 'error');
+        return;
+      }
+      const text = buildSummaryMessage();
+      const url = `https://wa.me/${phone}?text=${encodeURIComponent(text)}`;
+      window.open(url, '_blank', 'noopener,noreferrer');
+    }
+
+    /**
+     * Copia un texto al portapapeles usando execCommand (compatible con iframes)
+     */
+    function copyText(text, successMsg) {
+      try {
+        const textarea = document.createElement('textarea');
+        textarea.value = text;
+        textarea.style.position = 'fixed';
+        textarea.style.top = '-9999px';
+        textarea.style.left = '-9999px';
+        document.body.appendChild(textarea);
+        textarea.focus();
+        textarea.select();
+        document.execCommand('copy');
+        document.body.removeChild(textarea);
+        showToast(successMsg);
+      } catch (e) {
+        showToast('No se pudo copiar el texto', 'error');
+      }
+    }
+
+    function copySummaryToClipboard() {
+      copyText(buildSummaryMessage(), 'Resumen copiado al portapapeles');
+    }
+
+    function copyShareableTextLink() {
+      const phone = (state.whatsapp || '').replace(/[^0-9]/g, '');
+      const url = `https://wa.me/${phone}?text=${encodeURIComponent(buildSummaryMessage())}`;
+      copyText(url, 'Enlace de WhatsApp copiado');
+    }
+
+    /**
+     * Utilidades de escape para evitar inyección HTML
+     */
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    function escapeAttr(str) {
+      return escapeHtml(str);
+    }
+
+    // Inicialización al cargar la página
+    function initFromHashOrDefault() {
+      const params = new URLSearchParams(window.location.search);
+      const isAdmin = params.get('admin') === '1';
+      const modeTabs = document.getElementById('mode-tabs');
+
+      if (tryLoadFromUrlHash() && !isAdmin) {
+        isSharedLinkMode = true;
+        // Ocultar toda la barra de pestañas (Cliente / Vendedor) para el cliente
+        if (modeTabs) modeTabs.classList.add('hidden');
+        switchMode('client');
+      } else {
+        isSharedLinkMode = false;
+        if (modeTabs) modeTabs.classList.remove('hidden');
+        if (isAdmin) {
+          switchMode('seller');
+        } else {
+          renderClientView();
+        }
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', initFromHashOrDefault);
+    window.addEventListener('hashchange', initFromHashOrDefault);
+  </script>
+</body>
+</html>
